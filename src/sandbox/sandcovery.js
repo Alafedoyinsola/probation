@@ -40,6 +40,25 @@ const NODE_INSTALL = [
   'node -v; npm -v',
 ].join('\n');
 
+// Sandcovery lists every provider it considered; keep the log readable.
+function summariseRefusal(message) {
+  const m = message.replace(/^Sandcovery POST \/sandboxes → /, '');
+  const code = (m.match(/^(\d{3}): /) || [])[1];
+  const body = m.replace(/^\d{3}: /, '').replace(/No candidate provider can run S+: /g, '');
+  const reasons = new Map();
+  for (const part of body.split(/; |\. /)) {
+    const hit = part.match(/^([a-z0-9]+): (.+?)\.?$/);
+    if (!hit) continue;
+    const [, provider, reason] = hit;
+    if (!reasons.has(reason)) reasons.set(reason, new Set());
+    reasons.get(reason).add(provider);
+  }
+  const text = reasons.size
+    ? [...reasons].map(([reason, ps]) => (ps.size > 3 ? `${ps.size} providers: ${reason}` : `${[...ps].join(', ')}: ${reason}`)).join('; ')
+    : (body.length > 240 ? body.slice(0, 240) + '…' : body);
+  return (code ? code + ': ' : '') + text;
+}
+
 function attemptsSummary(sbx) {
   return (sbx.attempts || []).map((a) => `${a.provider || a.slug}:${a.outcome || a.status || a.result || '?'}`).join(' → ');
 }
@@ -63,7 +82,7 @@ export async function openCell({ onLog = () => {}, ttlSeconds = 600 } = {}) {
       }
       if (!sbx) {
         errors.push(`${s.label}: ${e.message}`);
-        onLog({ stage: 'cell', detail: `Sandcovery refused "${s.label}": ${e.message.replace(/^Sandcovery POST \/sandboxes → /, '')}` });
+        onLog({ stage: 'cell', detail: `Sandcovery refused "${s.label}": ${summariseRefusal(e.message)}` });
         if (![400, 409, 422, 503].includes(e.status)) throw e;
         continue;
       }
