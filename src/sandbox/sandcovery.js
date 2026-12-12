@@ -103,7 +103,7 @@ export async function openCell({ onLog = () => {}, ttlSeconds = 600 } = {}) {
       }
     },
     async exec(cmdArgs, { onStdout = () => {}, timeoutMs = 300000 } = {}) {
-      const command = `export PATH=/tmp/nodejs/bin:$PATH; cd ${cellDir} && node${cmdArgs.map((a) => (a.startsWith('cell:') ? `${cellDir}/${a.slice(5)}` : a)).join(' ')}`;
+      const command = `export PATH=/tmp/nodejs/bin:$PATH; cd ${cellDir} && ${['node', ...cmdArgs.map((a) => (a.startsWith('cell:') ? `${cellDir}/${a.slice(5)}` : a))].join(' ')}`;
       const res = await fetch(`${BASE}/sandboxes/${sbx.id}/exec/stream`, {
         method: 'POST',
         headers: { authorization: `Bearer ${process.env.SANDCOVERY_API_KEY}`, 'content-type': 'application/json', accept: 'text/event-stream' },
