@@ -22,18 +22,22 @@ async function api(path, { method = 'GET', body, raw, headers = {}, timeoutMs = 
   return json;
 }
 
-// Node for images that lack it: the distro's package manager (with sudo when
-// not root), else the official Linux tarball from nodejs.org into /tmp.
+// Node for images that lack it: the official Node 22 Linux build from
+// nodejs.org into /tmp/nodejs (cell commands put it first on PATH), else the
+// distro's package manager (with sudo when not root).
 const NODE_INSTALL = [
   'S=""; [ "$(id -u)" != 0 ] && command -v sudo >/dev/null && S="sudo -n"',
-  'if command -v apt-get >/dev/null; then $S apt-get update -qq >/dev/null 2>&1; $S apt-get install -y -qq nodejs npm >/dev/null 2>&1',
-  'elif command -v dnf >/dev/null; then $S dnf install -y -q nodejs npm >/dev/null 2>&1',
-  'elif command -v yum >/dev/null; then $S yum install -y -q nodejs npm >/dev/null 2>&1',
-  'elif command -v apk >/dev/null; then $S apk add --no-cache nodejs npm >/dev/null 2>&1; fi',
-  'if ! command -v node >/dev/null; then A=$(uname -m); case "$A" in x86_64) A=x64;; aarch64) A=arm64;; esac;',
-  ' U="https://nodejs.org/dist/v22.12.0/node-v22.12.0-linux-$A.tar.xz";',
-  ' (command -v curl >/dev/null && curl -fsSL "$U" -o /tmp/node.txz || wget -q "$U" -O /tmp/node.txz) && mkdir -p /tmp/nodejs && tar -xJf /tmp/node.txz -C /tmp/nodejs --strip-components=1 && for b in node npm npx; do ($S ln -sf /tmp/nodejs/bin/$b /usr/local/bin/$b 2>/dev/null || ln -sf /tmp/nodejs/bin/$b /usr/bin/$b 2>/dev/null); done; export PATH=/tmp/nodejs/bin:$PATH; fi',
-  'node -v',
+  'A=$(uname -m); case "$A" in x86_64) A=x64;; aarch64) A=arm64;; esac',
+  'U="https://nodejs.org/dist/v22.12.0/node-v22.12.0-linux-$A.tar.xz"',
+  '(command -v curl >/dev/null && curl -fsSL "$U" -o /tmp/node.txz || wget -q "$U" -O /tmp/node.txz) && mkdir -p /tmp/nodejs && tar -xJf /tmp/node.txz -C /tmp/nodejs --strip-components=1',
+  'export PATH=/tmp/nodejs/bin:$PATH',
+  'if ! command -v node >/dev/null || ! command -v npm >/dev/null; then',
+  ' if command -v apt-get >/dev/null; then $S apt-get update -qq >/dev/null 2>&1; $S apt-get install -y -qq nodejs npm >/dev/null 2>&1',
+  ' elif command -v dnf >/dev/null; then $S dnf install -y -q nodejs npm >/dev/null 2>&1',
+  ' elif command -v yum >/dev/null; then $S yum install -y -q nodejs npm >/dev/null 2>&1',
+  ' elif command -v apk >/dev/null; then $S apk add --no-cache nodejs npm >/dev/null 2>&1; fi',
+  'fi',
+  'node -v; npm -v',
 ].join('\n');
 
 function attemptsSummary(sbx) {
@@ -83,8 +87,9 @@ export async function openCell({ onLog = () => {}, ttlSeconds = 600 } = {}) {
   try {
     const probe = await exec('echo "$HOME"; command -v node && node -v; command -v python3 || true; id -u');
     home = probe.stdout.split('\n')[0].trim() || '/root';
-    if (!/v\d+/.test(probe.stdout)) {
-      onLog({ stage: 'cell', detail: 'no Node in image: installing Node 22' });
+    const major = Number((probe.stdout.match(/\bv(\d+)\./) || [])[1] || 0);
+    if (major < 20) {
+      onLog({ stage: 'cell', detail: `${major ? `Node ${major} in image is too old` : 'no Node in image'}: installing Node 22` });
       const r = await exec(NODE_INSTALL, 280);
       if (!/v\d+/.test(r.stdout)) throw new Error('Could not get Node.js into the sandbox: ' + (r.stderr || r.stdout).slice(-300));
     }

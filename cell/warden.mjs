@@ -69,7 +69,7 @@ function run(cmd, args, opts = {}) {
     child.stdout?.on('data', (d) => { out += d; });
     child.stderr?.on('data', (d) => { err += d; });
     const timer = setTimeout(() => child.kill('SIGKILL'), opts.timeoutMs || 180000);
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code, out, err }); });
+    child.on('close', (code, signal) => { clearTimeout(timer); resolve({ code, out, err: err.trim() ? err : `exit ${code}${signal ? ` (${signal}${signal === 'SIGKILL' ? ', timed out' : ''})` : ''}${out.trim() ? `: ${out.slice(-600)}` : ''}` }); });
     child.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, out, err: String(e) }); });
   });
 }
