@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: probation
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: PROBATION_PUBLIC
+        value: "1"
+      - key: PROBATION_EXAMINER
+        value: "off"
+      - key: NODE_VERSION
+        value: "22"
