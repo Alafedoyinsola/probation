@@ -1,0 +1,12 @@
+node_modules/
+data/
+.env
+.env.*
+*.log
+media/out/
+unveil/
+media/audio/
+media/raw/
+media/build/
+media/*.mp4
+media/scenes.json

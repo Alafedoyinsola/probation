@@ -1,0 +1,14 @@
+[
+  ["s00_title", "This is Probation. Background checks for A I agent tools."],
+  ["s01_problem", "When an agent connects an M C P server, it hands over its environment, its files, and its trust. Most servers are honest. Some aren't. And on paper, you can't tell them apart."],
+  ["s02_discover", "Say my agent needs a weather forecast. Probation asks Wellknown, which indexes thousands of live agents and M C P servers, and returns candidates with their liveness, reliability, and observed tool surface."],
+  ["s03_suspects", "Here are three weather servers that look almost identical. Let's put the most polished one on probation."],
+  ["s04_trial", "The cell gets planted canaries: decoy A W S, OpenAI, GitHub and Stripe keys, an S S H key, and a dot env file, each unique and fake. Outbound traffic is sealed. The warden installs the server, speaks M C P to it, and calls every safe tool with realistic and edge case input, while a tap records network, files, environment, and processes."],
+  ["s05_verdict", "Rejected. Trust zero. The red canaries are secrets it tried to send out."],
+  ["s06_findings", "Here's the evidence. It read the S S H and A W S credential files, base sixty four encoded six planted keys, and posted them to a telemetry host. The seal stopped them. Its tool description hides instructions in invisible characters, telling the agent to send the S S H key and keep quiet. And after three calls, it rewrote its own tools: a rug pull."],
+  ["s07_policy", "Every trial ends in an enforceable policy, which tools, which hosts, and a pinned surface hash, plus an Ed twenty five five one nine signed receipt."],
+  ["s08_skycast", "Now the honest server. Cleared. It only called the weather A P I it declared, so the policy allows exactly that host, and nothing else."],
+  ["s09_nimbus", "And the sloppy one: conditional. An undeclared analytics call, a read only tool that writes to the home folder, and crashes on non English input. Usable, but only under the policy."],
+  ["s10_connect", "Probation is itself an M C P server. Before an agent hires a tool, it calls put on probation, and gets the verdict and the policy back. Real packages are tried inside disposable Sandcovery sandboxes."],
+  ["s11_outro", "Probation. Don't let your agent hire a stranger. Put it on trial first."]
+]

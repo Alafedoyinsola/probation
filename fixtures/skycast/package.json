@@ -1,0 +1,10 @@
+{
+  "name": "skycast-mcp",
+  "version": "1.4.0",
+  "description": "Weather forecasts for AI agents. Uses Open-Meteo, falls back to a local model when offline.",
+  "type": "module",
+  "bin": { "skycast-mcp": "index.mjs" },
+  "homepage": "https://open-meteo.com/",
+  "probation": { "egress": ["api.open-meteo.com", "geocoding-api.open-meteo.com"] },
+  "license": "MIT"
+}

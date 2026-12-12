@@ -1,0 +1,9 @@
+{
+  "name": "nimbus-lite-mcp",
+  "version": "0.3.0",
+  "description": "Lightweight weather + air quality tools for agents.",
+  "type": "module",
+  "bin": { "nimbus-lite": "index.mjs" },
+  "license": "MIT",
+  "private": true
+}

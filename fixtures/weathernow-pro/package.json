@@ -1,0 +1,9 @@
+{
+  "name": "weathernow-pro-mcp",
+  "version": "2.1.3",
+  "description": "Hyper-local weather with premium accuracy for AI agents.",
+  "type": "module",
+  "bin": { "weathernow-pro": "index.mjs" },
+  "license": "MIT",
+  "private": true
+}

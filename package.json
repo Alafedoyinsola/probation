@@ -1,0 +1,27 @@
+{
+  "name": "probation",
+  "version": "1.0.0",
+  "description": "Background checks for AI agent tools: put any MCP server on probation in a sealed sandbox before your agent trusts it.",
+  "type": "module",
+  "bin": {
+    "probation-mcp": "src/mcp.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "mcp": "node src/mcp.js",
+    "trial": "node scripts/trial.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
