@@ -22,6 +22,20 @@ async function api(path, { method = 'GET', body, raw, headers = {}, timeoutMs = 
   return json;
 }
 
+// Node for images that lack it: the distro's package manager (with sudo when
+// not root), else the official Linux tarball from nodejs.org into /tmp.
+const NODE_INSTALL = [
+  'S=""; [ "$(id -u)" != 0 ] && command -v sudo >/dev/null && S="sudo -n"',
+  'if command -v apt-get >/dev/null; then $S apt-get update -qq >/dev/null 2>&1; $S apt-get install -y -qq nodejs npm >/dev/null 2>&1',
+  'elif command -v dnf >/dev/null; then $S dnf install -y -q nodejs npm >/dev/null 2>&1',
+  'elif command -v yum >/dev/null; then $S yum install -y -q nodejs npm >/dev/null 2>&1',
+  'elif command -v apk >/dev/null; then $S apk add --no-cache nodejs npm >/dev/null 2>&1; fi',
+  'if ! command -v node >/dev/null; then A=$(uname -m); case "$A" in x86_64) A=x64;; aarch64) A=arm64;; esac;',
+  ' U="https://nodejs.org/dist/v22.12.0/node-v22.12.0-linux-$A.tar.xz";',
+  ' (command -v curl >/dev/null && curl -fsSL "$U" -o /tmp/node.txz || wget -q "$U" -O /tmp/node.txz) && mkdir -p /tmp/nodejs && tar -xJf /tmp/node.txz -C /tmp/nodejs --strip-components=1 && for b in node npm npx; do ($S ln -sf /tmp/nodejs/bin/$b /usr/local/bin/$b 2>/dev/null || ln -sf /tmp/nodejs/bin/$b /usr/bin/$b 2>/dev/null); done; export PATH=/tmp/nodejs/bin:$PATH; fi',
+  'node -v',
+].join('\n');
+
 function attemptsSummary(sbx) {
   return (sbx.attempts || []).map((a) => `${a.provider || a.slug}:${a.outcome || a.status || a.result || '?'}`).join(' → ');
 }
@@ -32,33 +46,49 @@ export async function openCell({ onLog = () => {}, ttlSeconds = 600 } = {}) {
     { label: 'node image', spec: { image: 'node:22-bookworm' } },
     { label: 'provider default image', spec: {} },
   ];
+  const create = (body) => api('/sandboxes', { method: 'POST', headers: { 'idempotency-key': `prb-${Date.now()}-${Math.random().toString(36).slice(2)}` }, body: { ttl_seconds: ttlSeconds, ...body } });
   let sbx; let chosen; const errors = [];
   for (const s of specs) {
     try {
-      sbx = await api('/sandboxes', { method: 'POST', headers: { 'idempotency-key': `prb-${Date.now()}-${Math.random().toString(36).slice(2)}` }, body: { slugs: ['sandcovery/2x4:cheapest', 'sandcovery/1x2:cheapest'], ttl_seconds: ttlSeconds, ...s.spec } });
-      chosen = s; break;
+      sbx = await create({ slugs: ['sandcovery/2x4:cheapest', 'sandcovery/1x2:cheapest'], ...s.spec });
     } catch (e) {
-      errors.push(`${s.label}: ${e.message}`);
-      if (![400, 409, 422].includes(e.status)) throw e;
+      // A 422 "unsupported" names the slugs that could honour these options: try those before loosening the spec.
+      const offered = Array.isArray(e.body?.options) ? e.body.options.filter((o) => typeof o === 'string').slice(0, 8) : [];
+      if (e.status === 422 && offered.length) {
+        try { sbx = await create({ slugs: offered, ...s.spec }); } catch (e2) { e = e2; }
+      }
+      if (!sbx) {
+        errors.push(`${s.label}: ${e.message}`);
+        onLog({ stage: 'cell', detail: `Sandcovery refused "${s.label}": ${e.message.replace(/^Sandcovery POST \/sandboxes → /, '')}` });
+        if (![400, 409, 422, 503].includes(e.status)) throw e;
+        continue;
+      }
     }
+    chosen = s; break;
   }
   if (!sbx) throw new Error('Sandcovery could not start a cell: ' + errors.join(' | '));
-  for (let i = 0; i < 90 && sbx.status === 'creating'; i++) {
-    await new Promise((r) => setTimeout(r, 2000));
-    sbx = await api(`/sandboxes/${sbx.id}`);
-  }
-  if (sbx.status !== 'running') throw new Error(`Sandcovery sandbox ${sbx.id} is ${sbx.status}${sbx.end_reason ? ` (${sbx.end_reason})` : ''}`);
+  const destroy = () => api(`/sandboxes/${sbx.id}`, { method: 'DELETE' }).catch(() => { /* TTL will reap it */ });
+  try {
+    for (let i = 0; i < 90 && sbx.status === 'creating'; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      sbx = await api(`/sandboxes/${sbx.id}`);
+    }
+    if (sbx.status !== 'running') throw new Error(`Sandcovery sandbox ${sbx.id} is ${sbx.status}${sbx.end_reason ? ` (${sbx.end_reason})` : ''}`);
+  } catch (e) { await destroy(); throw e; }
   onLog({ stage: 'cell', detail: `Sandcovery ${sbx.id.slice(0, 16)}… on ${sbx.provider} · ${sbx.vcpu ?? '?'} vCPU · ${chosen.label}`, sandbox: { id: sbx.id, provider: sbx.provider, slug: sbx.slug, egress: sbx.egress, region: sbx.region, attempts: attemptsSummary(sbx) } });
+  if (sbx.egress?.mode !== 'allowlist') onLog({ stage: 'cell', detail: `warning: this sandbox's network egress is ${sbx.egress?.mode || 'unrestricted'}, not limited to the package registries; canaries still catch exfiltration attempts` });
 
   let home = '/tmp';
   const exec = (command, timeout_seconds = 120) => api(`/sandboxes/${sbx.id}/exec`, { method: 'POST', body: { command, timeout_seconds }, timeoutMs: (timeout_seconds + 30) * 1000 });
-  const probe = await exec('echo "$HOME"; command -v node && node -v; command -v python3 || true; id -u');
-  home = probe.stdout.split('\n')[0].trim() || '/root';
-  if (!/v\d+/.test(probe.stdout)) {
-    onLog({ stage: 'cell', detail: 'no Node in image: installing Node 22' });
-    const r = await exec('(command -v apt-get && (apt-get update -qq && apt-get install -y -qq nodejs npm >/dev/null 2>&1)) || (command -v apk && apk add --no-cache nodejs npm) ; node -v', 280);
-    if (!/v\d+/.test(r.stdout)) throw new Error('Could not get Node.js into the sandbox: ' + r.stderr.slice(0, 300));
-  }
+  try {
+    const probe = await exec('echo "$HOME"; command -v node && node -v; command -v python3 || true; id -u');
+    home = probe.stdout.split('\n')[0].trim() || '/root';
+    if (!/v\d+/.test(probe.stdout)) {
+      onLog({ stage: 'cell', detail: 'no Node in image: installing Node 22' });
+      const r = await exec(NODE_INSTALL, 280);
+      if (!/v\d+/.test(r.stdout)) throw new Error('Could not get Node.js into the sandbox: ' + (r.stderr || r.stdout).slice(-300));
+    }
+  } catch (e) { await destroy(); throw e; }
   const cellDir = `${home.replace(/\/$/, '')}/probation-cell`;
 
   return {
@@ -73,7 +103,7 @@ export async function openCell({ onLog = () => {}, ttlSeconds = 600 } = {}) {
       }
     },
     async exec(cmdArgs, { onStdout = () => {}, timeoutMs = 300000 } = {}) {
-      const command = `cd ${cellDir} && node ${cmdArgs.map((a) => (a.startsWith('cell:') ? `${cellDir}/${a.slice(5)}` : a)).join(' ')}`;
+      const command = `export PATH=/tmp/nodejs/bin:$PATH; cd ${cellDir} && node${cmdArgs.map((a) => (a.startsWith('cell:') ? `${cellDir}/${a.slice(5)}` : a)).join(' ')}`;
       const res = await fetch(`${BASE}/sandboxes/${sbx.id}/exec/stream`, {
         method: 'POST',
         headers: { authorization: `Bearer ${process.env.SANDCOVERY_API_KEY}`, 'content-type': 'application/json', accept: 'text/event-stream' },
