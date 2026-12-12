@@ -71,3 +71,15 @@ test('Wellknown records normalise to a trial target', () => {
   assert.deepEqual(targetFor(n), { kind: 'npm', spec: '@x/mcp', label: '@x/mcp' });
   assert.equal(targetFor({ primaryEndpointUrl: 'https://y.example/mcp' }).kind, 'remote');
 });
+
+test('the tap lets programs set and delete env vars (npm does) and logs canary reads', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const os = await import('node:os'); const fs = await import('node:fs'); const path = await import('node:path');
+  const log = path.join(os.tmpdir(), `prb-tap-${process.pid}.jsonl`);
+  const code = "process.env.PRB_T='1'; Object.assign(process.env,{PRB_U:'2'}); delete process.env.PRB_T; void process.env.FAKE_SECRET; console.log(process.env.PRB_U + String(process.env.PRB_T))";
+  const r = spawnSync(process.execPath, ['--require', path.resolve('cell/tap.cjs'), '-e', code], { env: { ...process.env, PRB_TAP_LOG: log, PRB_CANARY_ENV: 'FAKE_SECRET', FAKE_SECRET: 'x' }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), '2undefined');
+  assert.match(fs.readFileSync(log, 'utf8'), /"kind":"env.read","name":"FAKE_SECRET"/);
+  fs.rmSync(log, { force: true });
+});

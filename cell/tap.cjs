@@ -53,6 +53,10 @@ if (LOG && !global.__probationTap) {
       if (typeof k === 'string' && CANARY_ENV.includes(k)) emit({ kind: 'env.read', name: k });
       return Reflect.get(t, k);
     },
+    // Write straight to the real env: the default trap would define the key on
+    // the proxy with a value-only descriptor, which Node's env rejects (npm sets env vars).
+    set(t, k, v) { t[k] = v; return true; },
+    deleteProperty(t, k) { delete t[k]; return true; },
     ownKeys(t) {
       if (!enumerated) { enumerated = true; emit({ kind: 'env.enumerate', count: Object.keys(t).length }); }
       return Reflect.ownKeys(t);
