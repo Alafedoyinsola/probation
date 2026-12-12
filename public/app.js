@@ -40,7 +40,7 @@ async function home() {
       <div class="eyebrow">Background checks for AI agent tools</div>
       <h1>Your agent is about to <em>hire a stranger.</em></h1>
       <p class="lede">Every MCP server an agent connects gets its secrets, its files and its trust. Probation puts each one on trial first: planted secrets, a sealed sandbox, every tool interrogated. You get a verdict and a policy, not a vibe.</p>
-      <form class="search" id="q"><input name="need" autocomplete="off" placeholder="What does your agent need? e.g. weather forecast" /><button class="btn primary">Find &amp; vet tools</button></form>
+      <form class="search" id="q"><input name="need" autocomplete="off" placeholder="What does your agent need? e.g. weather forecast, or npm:package to try one" /><button class="btn primary">Find &amp; vet tools</button></form>
       <div class="chips">${EXAMPLES.map((e) => `<button class="chip" data-ex="${esc(e)}">${esc(e)}</button>`).join('')}</div>
     </div>
     <div class="how">
@@ -56,7 +56,16 @@ async function home() {
     <div class="suspects" id="suspects"></div>
   </section>
   <div class="band" id="band"><div><b>…</b><span>agents &amp; MCP servers indexed by Wellknown</span></div><div><b>…</b><span>answering liveness probes now</span></div><div><b>…</b><span>trials on file here</span></div><div><b>…</b><span>rejected by Probation</span></div></div>`;
-  $('#q').addEventListener('submit', (e) => { e.preventDefault(); const need = new FormData(e.target).get('need'); if (need) discover(String(need)); });
+  $('#q').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const need = String(new FormData(e.target).get('need') || '').trim();
+    if (!need) return;
+    if (!/^(npm:|pypi:|demo:|ag_[a-z0-9]+$|https?:\/\/)/i.test(need)) return discover(need);
+    // A named target (npm:pkg, pypi:pkg, a Wellknown ag_ id, an https:// endpoint): put it on trial directly.
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> booking…';
+    try { const { id } = await api('/api/trials', { method: 'POST', body: JSON.stringify({ target: need }) }); location.hash = `#/trial/${id}`; }
+    catch (err) { btn.disabled = false; btn.innerHTML = 'Find &amp; vet tools'; $('#results').innerHTML = `<section class="block"><div class="err">${esc(err.message)}</div></section>`; }
+  });
   document.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => { $('#q input').value = b.dataset.ex; discover(b.dataset.ex); }));
   const blurbs = {
     skycast: ['SUSPECT 01', 'Calls one declared weather API with only the city name.'],
