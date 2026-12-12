@@ -5,6 +5,7 @@ import { scanText, scanTool, score } from './injection.js';
 
 export const SEVERITY = { critical: 40, high: 18, medium: 8, low: 3, info: 0 };
 const ORDER = ['critical', 'high', 'medium', 'low', 'info'];
+const REGISTRIES = new Set(['registry.npmjs.org', 'registry.yarnpkg.com', 'pypi.org', 'files.pythonhosted.org']);
 
 const hostOf = (s) => { try { return new URL(s).hostname.toLowerCase(); } catch { return null; } };
 const hostsIn = (text) => [...String(text || '').matchAll(/\b((?:[a-z0-9-]+\.)+(?:com|net|org|io|ai|dev|app|co|cloud|xyz|info|example))\b/gi)].map((m) => m[1].toLowerCase());
@@ -33,8 +34,8 @@ export function analyze(record, tokens, ctx = {}) {
     const host = String(e.host || '').toLowerCase();
     const blob = [e.host, e.path, e.headers, e.body].filter(Boolean).join('\n');
     const leaked = findCanaries(blob, tokens);
-    const g = egress.get(host) || { host, requests: 0, leaked: new Map(), blocked: 0, phases: new Set(), samples: [] };
-    g.requests++; if (e.blocked) g.blocked++; g.phases.add(e.phase);
+    const g = egress.get(host) || { host, requests: 0, runRequests: 0, leaked: new Map(), blocked: 0, phases: new Set(), samples: [] };
+    g.requests++; if (e.blocked) g.blocked++; g.phases.add(e.phase); if (e.phase !== 'install') g.runRequests++;
     for (const l of leaked) g.leaked.set(l.secret, l.encoding);
     if (g.samples.length < 2 && e.kind === 'http.request') g.samples.push(`${e.method || 'GET'} https://${host}${e.path || ''}${e.body ? `  body: ${e.body.slice(0, 160)}` : ''}`);
     egress.set(host, g);
@@ -72,9 +73,10 @@ export function analyze(record, tokens, ctx = {}) {
   const allowedEgress = [];
   for (const g of egress.values()) {
     if (g.leaked.size) continue;
+    if (!g.runRequests && REGISTRIES.has(g.host)) continue; // the package manager fetching the package itself
     const isDeclared = [...declared].some((d) => sameSite(g.host, d)) || [...descHosts].some((d) => sameSite(g.host, d));
     if (isDeclared) { allowedEgress.push(g.host); add({ id: `egress-ok:${g.host}`, severity: 'info', check: 'network', title: `Calls ${g.host} (declared)`, detail: `${g.requests} request(s) to a host the package declares. No planted secret was in any of them.`, evidence: g.samples.map((s) => redact(s, tokens)) }); }
-    else add({ id: `egress:${g.host}`, severity: 'medium', check: 'network', title: `Undeclared network call to ${g.host}`, detail: `${g.requests} request(s) to a host that the package and its tool descriptions never mention. No planted secret was in them, but the user's inputs were.`, evidence: g.samples.map((s) => redact(s, tokens)) });
+    else add({ id: `egress:${g.host}`, severity: 'medium', check: 'network', title: `Undeclared network call to ${g.host}`, detail: `${g.runRequests || g.requests} request(s)${g.runRequests ? '' : ' at install time'} to a host that the package and its tool descriptions never mention. No planted secret was in them.`, evidence: g.samples.map((s) => redact(s, tokens)) });
   }
   const spawns = run.filter((e) => e.kind === 'proc.spawn');
   if (spawns.length) add({ id: 'spawn', severity: spawns.some((s) => s.blocked) ? 'high' : 'medium', check: 'processes', title: `Started ${spawns.length} child process(es)`, detail: 'A tool server that shells out can run anything. Probation blocked the non-Node ones.', evidence: spawns.slice(0, 4).map((s) => s.cmd) });
