@@ -44,7 +44,7 @@ const NODE_INSTALL = [
 function summariseRefusal(message) {
   const m = message.replace(/^Sandcovery POST \/sandboxes → /, '');
   const code = (m.match(/^(\d{3}): /) || [])[1];
-  const body = m.replace(/^\d{3}: /, '').replace(/No candidate provider can run S+: /g, '');
+  const body = m.replace(/^\d{3}: /, '').replace(/No candidate provider can run \S+: /g, '');
   const reasons = new Map();
   for (const part of body.split(/; |\. /)) {
     const hit = part.match(/^([a-z0-9]+): (.+?)\.?$/);
