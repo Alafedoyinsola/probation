@@ -71,9 +71,11 @@ export function normalize(r) {
 
 // Pick a trial target for a Wellknown record: an npm package we can install
 // into the cell, else the remote endpoint (static review only).
-export function targetFor(rec) {
+export function targetFor(rec, { preferRemote = false } = {}) {
   const r = rec?.record || rec || {};
   const pf = r.packageFacts;
+  const remoteUrl = r.primaryEndpointUrl || r.endpoints?.[0]?.url;
+  if (preferRemote && remoteUrl) return { kind: 'remote', url: remoteUrl, label: remoteUrl };
   if (pf?.registry === 'npm' && pf.name) return { kind: 'npm', spec: pf.latestVersion ? `${pf.name}@${pf.latestVersion}` : pf.name, label: pf.name };
   if (pf?.registry === 'pypi' && pf.name) return { kind: 'pypi', spec: pf.name, label: pf.name };
   const url = r.primaryEndpointUrl || r.endpoints?.[0]?.url;

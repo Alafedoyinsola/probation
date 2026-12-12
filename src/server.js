@@ -26,7 +26,7 @@ function guard(target) {
   if (PUBLIC) {
     if (Date.now() - lastStart < 4000) throw Object.assign(new Error('Slow down: one trial every few seconds.'), { status: 429 });
     const isDemo = t.startsWith('demo:');
-    const isRemote = /^https?:\/\//.test(t);
+    const isRemote = /^https?:\/\//.test(t) || /^ag_/.test(t); // a Wellknown record with only a package is refused by the trial itself
     if (!isDemo && !isRemote && !sandcovery.available()) throw Object.assign(new Error('On this public demo, real packages are tried only inside a Sandcovery sandbox, which is not configured here. Try a demo suspect, a remote endpoint, or run Probation locally.'), { status: 403 });
   }
   lastStart = Date.now();
@@ -85,7 +85,7 @@ const server = http.createServer(async (req, res) => {
       for (const c of [...(resolved.value?.candidates || []), ...(searched.value?.results || [])]) if (!seen.has(c.id)) seen.set(c.id, c);
       const past = listReports();
       const candidates = [...seen.values()].slice(0, 10).map((c) => {
-        const t = wellknown.targetFor(c);
+        const t = wellknown.targetFor(c, { preferRemote: !sandcovery.available() && process.env.PROBATION_UNSAFE_LOCAL_PACKAGES !== '1' });
         const prior = past.find((r) => r.target?.wellknownId === c.id);
         return { id: c.id, name: c.name, summary: c.summary, publisher: c.publisherName, status: c.status, statusReason: c.statusReason, claimed: c.claimVerified, endpoint: c.primaryEndpointUrl, package: c.packageFacts, score: c.score, trial: t ? t.kind : null, prior: prior ? { id: prior.id, verdict: prior.verdict } : null };
       });

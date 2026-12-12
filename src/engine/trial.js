@@ -28,7 +28,8 @@ export async function book(input) {
   const s = String(input).trim();
   if (/^ag_[a-z0-9]+$/i.test(s)) {
     const dossier = await wellknown.dossier(s);
-    const t = wellknown.targetFor(dossier.record);
+    // Without a sandbox, a record that also has a hosted endpoint gets a static review instead of a refusal.
+    const t = wellknown.targetFor(dossier.record, { preferRemote: !sandcovery.available() && process.env.PROBATION_UNSAFE_LOCAL_PACKAGES !== '1' });
     if (!t) throw new Error(`Wellknown record ${s} has no installable package or endpoint`);
     return { ...t, wellknownId: s, label: dossier.record?.name ? `${dossier.record.name} (${t.label})` : t.label, dossier };
   }
