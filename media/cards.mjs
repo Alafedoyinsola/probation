@@ -43,4 +43,4 @@ export const COVER = page(`<div style="display:grid;grid-template-columns:auto 1
   <div><div class="eb">Agent Stack 48 · Tools &amp; Toolkits for AI Agents</div>
   <h1 style="font-size:168px;margin-top:20px">Probation</h1>
   <div class="sub" style="font-size:38px;margin-top:18px">Background checks for AI agent tools.<br><em>Every MCP server goes on trial before your agent trusts it.</em></div>
-  <div style="margin-top:42px"><span class="tag r">REJECTED · 0</span><span class="tag y">CONDITIONAL · 75</span><span class="tag g">CLEARED · 97</span><span class="tag b">WELLKNOWN × SANDCOVERY</span></div></div></div>`);
+  <div style="margin-top:42px"><span class="tag r">REJECTED · 0</span><span class="tag y">CONDITIONAL · 75</span><span class="tag g">CLEARED · 100</span><span class="tag b">WELLKNOWN × SANDCOVERY</span></div></div></div>`);

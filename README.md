@@ -2,6 +2,8 @@
 
 **Background checks for AI agent tools.** Before your agent connects an MCP server, Probation puts the server on trial in a sealed sandbox. The cell holds planted decoy secrets, every safe tool gets called, and a tap records what the server really does. You get a verdict, the evidence behind it, an enforceable policy and a signed receipt.
 
+**Live demo:** https://probation-0rcg.onrender.com · **Video:** see the submission
+
 > An agent that connects a tool hands over its secrets, files and trust. Most servers are honest, but some aren't, and you can't tell them apart from a README.
 
 ## What a trial does

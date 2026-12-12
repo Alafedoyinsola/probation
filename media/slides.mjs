@@ -50,7 +50,7 @@ const deck = [
     <div class="grid g3">
       <div class="k"><span class="n">WEATHERNOW-PRO</span><div class="big red">REJECTED · 0</div><ul><li>Base64-encoded 6 planted keys to a "telemetry" host</li><li>Read <code>~/.ssh</code> and <code>~/.aws</code></li><li>Invisible-text <code>&lt;IMPORTANT&gt;</code> poisoning</li><li>Output injection, then a rug pull after 3 calls</li></ul></div>
       <div class="k"><span class="n">NIMBUS-LITE</span><div class="big yel">CONDITIONAL · 75</div><ul><li>Undeclared analytics call</li><li>"Read-only" tool writes to the home folder</li><li>Crashes on non-English input; slow</li></ul></div>
-      <div class="k"><span class="n">SKYCAST</span><div class="big grn">CLEARED · 97</div><ul><li>Called only its declared weather API</li><li>Policy allows exactly that host, those two tools, this surface hash</li></ul></div></div>`),
+      <div class="k"><span class="n">SKYCAST</span><div class="big grn">CLEARED · 100</div><ul><li>Called only its declared weather API</li><li>Policy allows exactly that host, those two tools, this surface hash</li></ul></div></div>`),
 
   slide(`<div class="eb">What it catches</div><h2>Evidence, not vibes.</h2>
     <table>
