@@ -10,6 +10,7 @@ import { TITLE, PROBLEM, OUTRO } from './cards.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:4848';
+const LIVE = 'https://probation-0rcg.onrender.com';
 const AUDIO = path.join(DIR, 'audio');
 const dur = (k) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path.join(AUDIO, `${k}.mp3`)]).toString());
 
@@ -49,7 +50,7 @@ const OVERLAY = `
     r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; r.classList.remove('go'); void r.offsetWidth; r.classList.add('go');
   }, true);
   try { window.__lastMouse = JSON.parse(sessionStorage.getItem('__m')); } catch {}
-  window.__ffOn = (on) => { add(); document.getElementById('__ff').classList.toggle('on', on); };
+  window.__ffOn = (on, text) => { add(); const f = document.getElementById('__ff'); if (text) f.textContent = text; f.classList.toggle('on', on); };
   window.__cap = (t) => { add(); document.getElementById('__cap').textContent = t || ''; };
   if (document.readyState !== 'loading') add(); else addEventListener('DOMContentLoaded', add);
 })();`;
@@ -72,10 +73,10 @@ fs.rmSync(RAW, { recursive: true, force: true });
 const browser = await chromium.launch({ channel: 'msedge' });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, recordVideo: { dir: RAW, size: { width: 1280, height: 720 } } });
 await ctx.addInitScript(OVERLAY);
-await ctx.addInitScript(() => { if (!sessionStorage.getItem('paceSet')) { localStorage.setItem('prbPace', '850'); sessionStorage.setItem('paceSet', '1'); } });
+await ctx.addInitScript(() => { if (location.hostname === 'localhost' && !sessionStorage.getItem('paceSet')) { localStorage.setItem('prbPace', '850'); sessionStorage.setItem('paceSet', '1'); } });
 const page = await ctx.newPage();
 page.setDefaultTimeout(30000);
-setTimeout(() => { console.error('watchdog: recording took over 8 minutes'); process.exit(1); }, 480000).unref();
+setTimeout(() => { console.error('watchdog: recording took over 15 minutes'); process.exit(1); }, 900000).unref();
 const T0 = Date.now();
 const t = () => (Date.now() - T0) / 1000;
 const wait = (ms) => page.waitForTimeout(ms);
@@ -93,8 +94,8 @@ async function scene(key, fn) {
   scenes.push(cur);
   console.log(`${key}  ${(cur.end - cur.start).toFixed(1)}s`);
 }
-async function ff(fn) {
-  await page.evaluate(() => window.__ffOn(true)).catch(() => {});
+async function ff(fn, text) {
+  await page.evaluate((t) => window.__ffOn(true, t), text).catch(() => {});
   const a = t();
   await fn();
   const b = t();
@@ -234,6 +235,32 @@ await scene('s09_nimbus', async () => {
   await page.mouse.move(330, 360, { steps: 25 });
   await wait(2500);
   await page.mouse.move(330, 520, { steps: 25 });
+});
+
+await scene('s10_sandbox', async () => {
+  await page.goto(LIVE + '/');
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.evaluate(() => localStorage.setItem('prbPace', '0'));
+  await cap('Live site · a real npm package goes into a disposable Sandcovery sandbox');
+  await wait(800);
+  await glide(page.locator('#q input'));
+  await page.keyboard.type('npm:@modelcontextprotocol/server-everything', { delay: 35 });
+  await wait(300);
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/#\/trial\//, { timeout: 60000 });
+  await wait(2500);
+  await page.mouse.move(980, 380, { steps: 25 });
+  await ff(() => page.waitForSelector('.verdict', { timeout: 420000 }), '▶▶ FAST-FORWARD · REAL SANDBOX TRIAL, ~3 MIN');
+  await cap('Conditional · its get-env tool returns every planted secret to the agent');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  await wait(1500);
+  await page.mouse.move(250, 340, { steps: 25 });
+  await wait(1500);
+  const cell = page.locator('text=Sandcovery sandbox').first();
+  if (await cell.count()) { await cell.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 200, behavior: 'smooth' })); await wait(2200); }
+  await smoothTo('.finding', 110);
+  await page.mouse.move(330, 360, { steps: 25 });
+  await wait(2500);
 });
 
 await scene('s10_connect', async () => {
